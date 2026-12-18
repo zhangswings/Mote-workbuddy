@@ -148,7 +148,7 @@ class GovernanceV4Tests(unittest.TestCase):
         }
         previous_actor = memory_write.ACTOR
         try:
-            for actor in ("codex", "claude", "antigravity"):
+            for actor in ("codex", "claude", "antigravity", "workbuddy"):
                 memory_write.ACTOR = actor
                 with self.subTest(actor=actor), mock.patch.object(
                     memory_write, "_formal_target", return_value=target
@@ -204,7 +204,7 @@ class GovernanceV4Tests(unittest.TestCase):
         }
         previous_actor = memory_write.ACTOR
         try:
-            for actor in ("codex", "claude", "antigravity"):
+            for actor in ("codex", "claude", "antigravity", "workbuddy"):
                 memory_write.ACTOR = actor
                 with self.subTest(actor=actor), mock.patch.object(
                     memory_write, "_authorized_intent", return_value=stored

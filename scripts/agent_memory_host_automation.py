@@ -102,6 +102,49 @@ def claude_hook_specs() -> dict[str, HookSpec]:
     }
 
 
+def workbuddy_settings_path(home: Path | None = None) -> Path:
+    """WorkBuddy reads Claude-Code-shaped ``hooks`` from its global settings file."""
+
+    return (home if home is not None else Path.home()) / ".workbuddy" / "settings.json"
+
+
+def workbuddy_installed(home: Path | None = None) -> bool:
+    root = workbuddy_settings_path(home).parent
+    return root.is_dir() and not root.is_symlink()
+
+
+def workbuddy_hook_specs() -> dict[str, HookSpec]:
+    """Return the WorkBuddy lifecycle contract used by every gate.
+
+    WorkBuddy (CodeBuddy-based) executes Stop/SessionEnd hooks from
+    ``~/.workbuddy/settings.json`` with Claude-Code-compatible JSON output.
+    It has no ``CLAUDE_ENV_FILE`` equivalent, so the SessionStart env bridge is
+    intentionally not installed; the hook payload's ``session_id`` and the
+    exported ``CODEBUDDY_SESSION_ID`` cover session attribution instead.
+    """
+
+    return {
+        "Stop": HookSpec(
+            "workbuddy",
+            "stop-hook",
+            (
+                "--protocol", "workbuddy", "--event", "stop-hook",
+                "--auto-closeout", "--timeout", "300",
+            ),
+            320,
+        ),
+        "SessionEnd": HookSpec(
+            "workbuddy",
+            "stop-hook",
+            (
+                "--protocol", "workbuddy", "--event", "session-end",
+                "--auto-closeout", "--non-blocking", "--timeout", "45",
+            ),
+            60,
+        ),
+    }
+
+
 ANTIGRAVITY_PLUGIN_NAME = "agent-memory"
 ANTIGRAVITY_HOOK_NAME = "agent-memory-closeout"
 ANTIGRAVITY_DOCUMENT_MAX_BYTES = 1024 * 1024
@@ -157,6 +200,8 @@ def default_required_hosts(home: Path | None = None) -> tuple[str, ...]:
     hosts = ["claude", "codex"]
     if antigravity_installed(home):
         hosts.append("antigravity")
+    if workbuddy_installed(home):
+        hosts.append("workbuddy")
     return tuple(sorted(hosts))
 
 
@@ -1118,6 +1163,58 @@ def classify_claude_hooks(
             spec=spec,
         )
         for event, spec in claude_hook_specs().items()
+    }
+    projection = {
+        event: {
+            key: detail[key]
+            for key in (
+                "healthy",
+                "canonical_count",
+                "legacy_count",
+                "ambiguous_count",
+                "disabled_count",
+                "reason_counts",
+            )
+        }
+        for event, detail in events.items()
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            projection,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    return {
+        "healthy": all(bool(detail["healthy"]) for detail in events.values()),
+        "events": events,
+        "semantic_fingerprint_sha256": fingerprint,
+    }
+
+
+def classify_workbuddy_hooks(
+    hooks: object,
+    *,
+    runtime_python: Path,
+    runtime_root: Path,
+) -> dict[str, Any]:
+    """Return a stable semantic proof for WorkBuddy's two managed routes.
+
+    Mirrors :func:`classify_claude_hooks`: only the effective Stop and
+    SessionEnd routes enter the fingerprint, so unrelated settings and hooks
+    in ``~/.workbuddy/settings.json`` never invalidate Runtime readiness.
+    """
+
+    events = {
+        event: classify_hook_event(
+            hooks,
+            event,
+            runtime_python=runtime_python,
+            runtime_root=runtime_root,
+            spec=spec,
+        )
+        for event, spec in workbuddy_hook_specs().items()
     }
     projection = {
         event: {

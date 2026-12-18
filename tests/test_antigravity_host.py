@@ -43,7 +43,7 @@ def load_stop_hook():
 
 class HostRegistryTests(unittest.TestCase):
     def test_every_canonical_writer_is_an_interactive_host(self) -> None:
-        self.assertEqual(agent_hosts.CANONICAL_WRITER_ACTORS, ("codex", "claude", "antigravity"))
+        self.assertEqual(agent_hosts.CANONICAL_WRITER_ACTORS, ("codex", "claude", "antigravity", "workbuddy"))
         self.assertEqual(agent_hosts.CANONICAL_WRITER_ACTORS, agent_hosts.AGENT_HOSTS)
         self.assertEqual(agent_hosts.PREVIOUS_CANONICAL_WRITER_ACTORS, (("codex", "claude", "ailu"),))
 

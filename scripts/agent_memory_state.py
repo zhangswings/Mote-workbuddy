@@ -41,6 +41,7 @@ OBSERVABILITY_ACTOR_VALUES = frozenset({
     "human",
     "migration",
     "test",
+    "workbuddy",
 })
 OBSERVABILITY_REASON_VALUES = frozenset({
     "",

@@ -69,6 +69,7 @@ from agent_memory_host_automation import (
     classify_antigravity_hooks,
     classify_codex_hooks,
     classify_hook_event,
+    workbuddy_hook_specs,
     default_required_hosts,
     classify_launchagent_payload,
     codex_stop_hook_spec,
@@ -3030,6 +3031,35 @@ def _host_hook_health(*, no_host_hooks: bool, required_hosts: tuple[str, ...], r
         result["claude"] = {
             "settings_sha256": _sha256_file(settings),
             "classification": claude_health,
+        }
+    if "workbuddy" in required_hosts:
+        workbuddy_settings = Path.home() / ".workbuddy" / "settings.json"
+        if workbuddy_settings.is_symlink() or not workbuddy_settings.is_file():
+            raise ValueError("WORKBUDDY_SETTINGS_MISSING")
+        try:
+            workbuddy_payload = json.loads(workbuddy_settings.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("WORKBUDDY_SETTINGS_INVALID") from exc
+        if not isinstance(workbuddy_payload, dict):
+            raise ValueError("WORKBUDDY_SETTINGS_INVALID")
+        workbuddy_hooks = (
+            workbuddy_payload.get("hooks") if isinstance(workbuddy_payload.get("hooks"), dict) else {}
+        )
+        workbuddy_health = {
+            event: classify_hook_event(
+                workbuddy_hooks,
+                event,
+                runtime_python=runtime_python,
+                runtime_root=RUNTIME_ROOT,
+                spec=spec,
+            )
+            for event, spec in workbuddy_hook_specs().items()
+        }
+        if not all(item["healthy"] for item in workbuddy_health.values()):
+            raise ValueError("WORKBUDDY_HOOKS_INVALID")
+        result["workbuddy"] = {
+            "settings_sha256": _sha256_file(workbuddy_settings),
+            "classification": workbuddy_health,
         }
     if "antigravity" in required_hosts:
         documents = antigravity_hook_documents()

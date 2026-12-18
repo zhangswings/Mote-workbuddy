@@ -36,6 +36,7 @@ from agent_memory_host_automation import (
     classify_antigravity_hooks,
     claude_hook_specs,
     classify_hook_event,
+    workbuddy_hook_specs,
 )
 from agent_memory_state import PRIVATE_FILE_MODE, ensure_private_directory
 
@@ -555,6 +556,76 @@ def claude_payload(path: Path, python: Path) -> tuple[bytes, list[str]]:
     if not isinstance(hooks, dict):
         raise ValueError("HOST_HOOKS_INVALID")
     operations = install_claude_managed_hooks(hooks, python)
+    original = regular_file_bytes(path)
+    return json_bytes(payload, original=original), operations
+
+
+def install_workbuddy_managed_hooks(
+    hooks: dict[str, Any],
+    python: Path,
+) -> list[str]:
+    """Install WorkBuddy's Stop/SessionEnd routes into settings ``hooks``.
+
+    WorkBuddy reads the same Claude-Code-shaped hook document from
+    ``~/.workbuddy/settings.json`` but has no ``CLAUDE_ENV_FILE`` equivalent,
+    so no SessionStart env bridge is added.
+    """
+
+    if hooks.get("enabled") is False:
+        hooks["enabled"] = True
+    if hooks.get("disabled") is True:
+        hooks["disabled"] = False
+    operations = [
+        "workbuddy_stop_" + merge_event(
+            hooks,
+            "Stop",
+            script_name="agent_memory_stop_hook.py",
+            entry={
+                "type": "command",
+                "command": command(
+                    python,
+                    "agent_memory_stop_hook.py",
+                    "--actor", "workbuddy", "--protocol", "workbuddy", "--event", "stop-hook",
+                    "--auto-closeout", "--timeout", "300",
+                ),
+                "timeout": 320,
+            },
+        ),
+        "workbuddy_session_end_" + merge_event(
+            hooks,
+            "SessionEnd",
+            script_name="agent_memory_stop_hook.py",
+            entry={
+                "type": "command",
+                "command": command(
+                    python,
+                    "agent_memory_stop_hook.py",
+                    "--actor", "workbuddy", "--protocol", "workbuddy", "--event", "session-end",
+                    "--auto-closeout", "--non-blocking", "--timeout", "45",
+                ),
+                "timeout": 60,
+            },
+        ),
+    ]
+    for event, spec in workbuddy_hook_specs().items():
+        health = classify_hook_event(
+            hooks,
+            event,
+            runtime_python=python,
+            runtime_root=RUNTIME_ROOT,
+            spec=spec,
+        )
+        if not health["healthy"]:
+            raise ValueError("WORKBUDDY_HOOK_CANONICALIZATION_FAILED")
+    return operations
+
+
+def workbuddy_payload(path: Path, python: Path) -> tuple[bytes, list[str]]:
+    payload = load_json(path)
+    hooks = payload.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("HOST_HOOKS_INVALID")
+    operations = install_workbuddy_managed_hooks(hooks, python)
     original = regular_file_bytes(path)
     return json_bytes(payload, original=original), operations
 
@@ -1301,6 +1372,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--codex-config", default=str(Path.home() / ".codex" / "config.toml"))
     parser.add_argument("--claude-settings", default="")
     parser.add_argument("--claude-hooks-fragment", default="")
+    parser.add_argument("--workbuddy-settings", default="")
     parser.add_argument("--cc-switch-db", default="")
     parser.add_argument("--backup-dir", default="")
     parser.add_argument(
@@ -1362,6 +1434,14 @@ def main() -> int:
                 ["claude_managed_fragment_reconciled"],
             ))
             cc_switch_plan = plan_cc_switch_updates(cc_state, expected_hooks, python)
+        if "workbuddy" in args.host:
+            settings = configured_host_path(
+                "workbuddy_settings_json",
+                args.workbuddy_settings,
+                Path.home() / ".workbuddy" / "settings.json",
+            )
+            content, operations = workbuddy_payload(settings, python)
+            planned.append((settings, content, operations))
         if "antigravity" in args.host:
             plugin_dir = antigravity_plugin_dir()
             if plugin_dir.is_symlink() or (plugin_dir.exists() and not plugin_dir.is_dir()):

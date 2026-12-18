@@ -38,10 +38,12 @@ from agent_memory_host_automation import (
     audit_scheduler_health,
     classify_antigravity_hooks,
     classify_claude_hooks,
+    classify_workbuddy_hooks,
     classify_hook_event,
     codex_stop_hook_spec,
     discover_all_audit_launchagents,
     json_report_freshness,
+    workbuddy_hook_specs,
 )
 from agent_memory_generated_index_capability import (
     GeneratedIndexCapabilityError,
@@ -1735,6 +1737,11 @@ def legacy_hook_wrapper_references() -> list[str]:
             configured_path("claude_settings_json")
             or (Path.home() / ".claude" / "settings.json"),
         ),
+        (
+            "workbuddy",
+            configured_path("workbuddy_settings_json")
+            or (Path.home() / ".workbuddy" / "settings.json"),
+        ),
     ]
     fragment = configured_path("claude_hooks_fragment")
     if fragment is not None:
@@ -1754,6 +1761,12 @@ def legacy_hook_wrapper_references() -> list[str]:
                 runtime_root=REPO_ROOT,
                 spec=codex_stop_hook_spec(),
             )]
+        elif kind == "workbuddy":
+            details = list(classify_workbuddy_hooks(
+                hooks,
+                runtime_python=PYTHON,
+                runtime_root=REPO_ROOT,
+            )["events"].values())
         else:
             details = list(classify_claude_hooks(
                 hooks,
@@ -3724,6 +3737,42 @@ def collect_checks(
                     else "Antigravity Stop hook is missing, disabled, duplicated, or ambiguous."
                 ),
                 antigravity_detail,
+            )
+
+        if required_hosts and "workbuddy" in required_hosts:
+            workbuddy_settings_path = configured_or_required_host_path(
+                "workbuddy_settings_json",
+                host="workbuddy",
+                required_hosts=required_hosts,
+                default=Path.home() / ".workbuddy" / "settings.json",
+            )
+            workbuddy_settings = (
+                read_json_object(workbuddy_settings_path) if workbuddy_settings_path else {}
+            )
+            workbuddy_hooks = (
+                workbuddy_settings.get("hooks")
+                if isinstance(workbuddy_settings.get("hooks"), dict)
+                else {}
+            )
+            workbuddy_classified = classify_workbuddy_hooks(
+                workbuddy_hooks,
+                runtime_python=PYTHON,
+                runtime_root=REPO_ROOT,
+            )
+            workbuddy_ok = bool(workbuddy_classified["healthy"]) and bool(workbuddy_hooks)
+            add(
+                checks,
+                "workbuddy_stop_hook",
+                "pass" if workbuddy_ok else automation_failure_status,
+                (
+                    "WorkBuddy lifecycle hooks are semantically canonical."
+                    if workbuddy_ok
+                    else "WorkBuddy lifecycle hooks are missing, disabled, legacy, or ambiguous."
+                ),
+                {
+                    "settings_path": str(workbuddy_settings_path) if workbuddy_settings_path else "",
+                    "classification": workbuddy_classified,
+                },
             )
 
         claude_settings_path = configured_or_required_host_path(

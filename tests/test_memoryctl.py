@@ -173,7 +173,7 @@ class MemoryctlInterpreterTests(unittest.TestCase):
             "runtime_api_version": 2,
             "writer_protocol_version": 2,
             "state_schema_required": module.STATE_SCHEMA_REQUIRED,
-            "canonical_actors": ["codex", "claude", "antigravity"],
+            "canonical_actors": ["codex", "claude", "antigravity", "workbuddy"],
             "capabilities": {"write_gateway": module._WRITE_GATEWAY_CAPABILITIES},
             "runtime_root": str(module._ENTRY_ROOT),
             "install_id": anchor["install_id"],

@@ -20,7 +20,7 @@ from __future__ import annotations
 # Interactive Agent hosts.  Each one has real host sessions, a lifecycle Stop
 # route installed by the managed host-hook installer, and may write through
 # the Write Gateway with its own actor identity.
-AGENT_HOSTS: tuple[str, ...] = ("codex", "claude", "antigravity")
+AGENT_HOSTS: tuple[str, ...] = ("codex", "claude", "antigravity", "workbuddy")
 AGENT_HOST_SET: frozenset[str] = frozenset(AGENT_HOSTS)
 
 # The gateway identity list recorded in the Runtime manifest and in
@@ -41,7 +41,7 @@ MAINTENANCE_ACTORS: tuple[str, ...] = ("human", "migration", "test")
 
 # CLI choices for commands that every identity may run.
 ALL_ACTORS: tuple[str, ...] = (
-    "codex", "claude", "human", "migration", "test", "antigravity",
+    "codex", "claude", "human", "migration", "test", "antigravity", "workbuddy",
 )
 
 # Who may be named as the source of an asserted fact.
@@ -58,6 +58,9 @@ SESSION_ENV_KEYS: dict[str, tuple[str, ...]] = {
     # Antigravity exports the conversation id to every ``run_command`` child
     # and sends the same value as ``conversationId`` to lifecycle hooks.
     "antigravity": ("AGENT_MEMORY_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"),
+    # WorkBuddy (CodeBuddy-based) exports CODEBUDDY_SESSION_ID to Bash children
+    # and also mirrors the same value into CLAUDE_SESSION_ID for compatibility.
+    "workbuddy": ("AGENT_MEMORY_SESSION_ID", "CODEBUDDY_SESSION_ID", "CLAUDE_SESSION_ID"),
 }
 
 # Host-native session variables (excluding the shared bridge).  A host bridge

@@ -703,7 +703,7 @@ class MemoryV2CoreTests(unittest.TestCase):
                 "write_gateway": {
                     "writer_protocol_version": 2,
                     "state_schema_required": 3,
-                    "canonical_actors": ["codex", "claude", "antigravity"],
+                    "canonical_actors": ["codex", "claude", "antigravity", "workbuddy"],
                 },
             }):
                 healthy, detail = doctor.writer_protocol_health(conn)
@@ -1204,7 +1204,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'mode = "enforce"\n'
             "writer_protocol_version = 2\n"
             "state_schema_required = 4\n"
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             "path_fencing = true\n"
             "claims_are_projection = true\n"
             "full_vault = true\n"
@@ -1634,7 +1634,7 @@ class MemoryV2CoreTests(unittest.TestCase):
         )
 
     def test_automatic_writers_cannot_use_low_level_mutating_clis(self) -> None:
-        for actor in ("codex", "claude", "antigravity"):
+        for actor in ("codex", "claude", "antigravity", "workbuddy"):
             with self.subTest(actor=actor), self.assertRaisesRegex(
                 intent.IntentError,
                 "must mutate memory through write",
@@ -1666,7 +1666,7 @@ class MemoryV2CoreTests(unittest.TestCase):
         self.assertIn('memory_root = "/private/vault"', prefix)
         self.assertIn('python = "/private/runtime/.venv/bin/python"', prefix)
         self.assertIn('[write_gateway]', text)
-        self.assertIn('canonical_actors = ["codex", "claude", "antigravity"]', text)
+        self.assertIn('canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]', text)
         parsed = migrate._load_toml_text(text)
         semantic = parsed["semantic_retrieval"]
         self.assertEqual(parsed["shadow"]["state_dir"], "/private/runtime/shadow")
@@ -1698,7 +1698,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'legacy_actor = "retired-client" # remove this assignment only\r\n'
             'writer_protocol_version = 2\r\n'
             'state_schema_required = 4\r\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\r\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\r\n'
             'path_fencing = true\r\n'
             'claims_are_projection = true\r\n'
             'full_vault = true\r\n'
@@ -1760,7 +1760,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'mode = "enforce"\n'
             'writer_protocol_version = 2\n'
             'state_schema_required = 4\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\n'
             'claims_are_projection = true\n'
             'full_vault = true\n'
@@ -1801,7 +1801,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'mode = "enforce"\n'
             'writer_protocol_version = 2\n'
             'state_schema_required = 3\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\n'
             'claims_are_projection = true\n'
             'full_vault = true\n'
@@ -1841,7 +1841,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'config_root = "/private/custom-runtime"\n'
             '[write_gateway]\n'
             'mode = "enforce"\nwriter_protocol_version = 2\nstate_schema_required = 4\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\nclaims_are_projection = true\nfull_vault = true\n'
             '[semantic_retrieval]\n'
             'candidate_pool_min = 91\n'
@@ -1883,7 +1883,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'mode = "enforce"\n'
             'writer_protocol_version = 2\n'
             'state_schema_required = 4\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\n'
             'claims_are_projection = true\n'
             'full_vault = true\n'
@@ -2009,7 +2009,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'legacy_actor = "retired-client"\n'
             'writer_protocol_version = 2\n'
             'state_schema_required = 4\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\n'
             'claims_are_projection = true\n'
             'full_vault = true\n'
@@ -2090,7 +2090,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             'legacy_actor = "retired-client"\n'
             'writer_protocol_version = 2\n'
             'state_schema_required = 4\n'
-            'canonical_actors = ["codex", "claude", "antigravity"]\n'
+            'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
             'path_fencing = true\n'
             'claims_are_projection = true\n'
             'full_vault = true\n'
@@ -2620,7 +2620,7 @@ class MemoryV2CoreTests(unittest.TestCase):
             def poll(self):
                 return 0
 
-        for actor in ("codex", "claude", "antigravity"):
+        for actor in ("codex", "claude", "antigravity", "workbuddy"):
             with self.subTest(actor=actor), mock.patch.object(writer, "ACTOR", actor), mock.patch.object(
                 writer.subprocess, "Popen", return_value=FakeProcess()
             ) as popen, mock.patch.object(writer, "_posix_process_group_may_exist", return_value=False):
@@ -2883,7 +2883,7 @@ class MemoryV2CoreTests(unittest.TestCase):
         self.assertTrue(result["scope_migration"])
 
     def test_prepare_rejects_unsupported_asserter_before_safety_or_intent(self) -> None:
-        self.assertEqual(writer.ASSERTED_BY_VALUES, {"user", "claude", "codex", "antigravity"})
+        self.assertEqual(writer.ASSERTED_BY_VALUES, {"user", "claude", "codex", "antigravity", "workbuddy"})
         base = (
             "---\n"
             "memory_type: workflow\n"
@@ -3237,7 +3237,7 @@ class MemoryV2CoreTests(unittest.TestCase):
         manifest = {
             "schema_version": 2, "runtime_api_version": 2,
             "writer_protocol_version": 2, "state_schema_required": 3,
-            "canonical_actors": ["codex", "claude", "antigravity"],
+            "canonical_actors": ["codex", "claude", "antigravity", "workbuddy"],
             "files": {"memoryctl": "a" * 64}, "support_files": {}, "template_files": {},
             "bundle_sha256": "b" * 64, "install_id": "1" * 64,
             "runtime_anchor_sha256": "2" * 64,

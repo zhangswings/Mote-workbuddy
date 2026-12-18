@@ -55,6 +55,7 @@ from agent_memory_host_automation import (
     classify_antigravity_hooks,
     classify_claude_hooks,
     classify_codex_hooks,
+    classify_workbuddy_hooks,
 )
 
 try:
@@ -602,6 +603,25 @@ def managed_host_hook_integrity(marker: dict[str, Any]) -> dict[str, Any]:
                 settings_payload = json.loads(settings_path.read_text(encoding="utf-8-sig"))
                 live_hooks = settings_payload.get("hooks") if isinstance(settings_payload, dict) else None
                 live = classify_claude_hooks(
+                    live_hooks,
+                    runtime_python=runtime_python,
+                    runtime_root=RUNTIME_ROOT,
+                )
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                live = {"healthy": False, "semantic_fingerprint_sha256": ""}
+            if not expected_ok or live.get("healthy") is not True:
+                semantic_mismatches += 1
+        elif host == "workbuddy":
+            expected_ok = _attested_routes_healthy(
+                expected, ("Stop", "SessionEnd")
+            )
+            settings_path = Path.home() / ".workbuddy" / "settings.json"
+            try:
+                if settings_path.is_symlink() or not settings_path.is_file():
+                    raise ValueError("WORKBUDDY_SETTINGS_UNSAFE")
+                settings_payload = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+                live_hooks = settings_payload.get("hooks") if isinstance(settings_payload, dict) else None
+                live = classify_workbuddy_hooks(
                     live_hooks,
                     runtime_python=runtime_python,
                     runtime_root=RUNTIME_ROOT,

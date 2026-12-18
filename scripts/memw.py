@@ -128,6 +128,7 @@ HOST_NATIVE_SESSION_KEYS = {
     "antigravity": ("ANTIGRAVITY_CONVERSATION_ID",),
     "claude": ("CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID"),
     "codex": ("CODEX_THREAD_ID",),
+    "workbuddy": ("CODEBUDDY_SESSION_ID", "CLAUDE_SESSION_ID"),
 }
 ALL_NATIVE_SESSION_KEYS = tuple(k for keys in HOST_NATIVE_SESSION_KEYS.values() for k in keys)
 
@@ -146,6 +147,13 @@ def resolve_session_id(actor, env=None):
         )
     if actor == "codex":
         return env.get("CODEX_THREAD_ID") or env.get("AGENT_MEMORY_SESSION_ID") or "session"
+    if actor == "workbuddy":
+        return (
+            env.get("AGENT_MEMORY_SESSION_ID")
+            or env.get("CODEBUDDY_SESSION_ID")
+            or env.get("CLAUDE_SESSION_ID")
+            or "session"
+        )
     return (
         env.get("AGENT_MEMORY_SESSION_ID")
         or env.get("ANTIGRAVITY_CONVERSATION_ID")

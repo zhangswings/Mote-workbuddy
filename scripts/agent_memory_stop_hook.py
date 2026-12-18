@@ -50,6 +50,10 @@ STAMP_ROOT = CONFIG_ROOT / "hooks"
 # else allows the stop.  Exit status is not part of the contract.
 ANTIGRAVITY_PROTOCOL = "antigravity"
 ANTIGRAVITY_NORMAL_TERMINATION = "NO_TOOL_CALL"
+# Hosts whose Stop contract is Claude Code's JSON ``{"decision": "block"}``
+# on stdout with exit 0.  WorkBuddy (CodeBuddy-based) implements the same
+# hook protocol and reads its hooks from ``~/.workbuddy/settings.json``.
+CLAUDE_COMPAT_PROTOCOLS = frozenset({"claude", "workbuddy"})
 _ACTIVE_PROTOCOL = ""
 _ANTIGRAVITY_STDOUT_WRITTEN = False
 _ANTIGRAVITY_SESSION_OWNS_CLAIMS = False
@@ -431,7 +435,7 @@ def report_failure(protocol: str, result: dict[str, Any], *, non_blocking: bool 
         return 0
     if non_blocking:
         return 0
-    if protocol == "claude":
+    if protocol in CLAUDE_COMPAT_PROTOCOLS:
         print(json.dumps({"decision": "block", "reason": "Memory closeout failed: " + reason}, ensure_ascii=False))
         return 0
     print(
@@ -585,7 +589,7 @@ def request_usage_declaration(protocol: str, message: str) -> int | None:
         if protocol == ANTIGRAVITY_PROTOCOL:
             antigravity_emit({"decision": "continue", "reason": text})
             return 0
-        if protocol == "claude":
+        if protocol in CLAUDE_COMPAT_PROTOCOLS:
             print(json.dumps({"decision": "block", "reason": text}, ensure_ascii=False), flush=True)
             return 0
         print(text, file=sys.stderr, flush=True)
