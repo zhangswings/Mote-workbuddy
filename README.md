@@ -165,6 +165,7 @@ Keep one Markdown vault, one Git baseline, one SQLite database, one optional Zve
 - Claude Code's native auto-memory should remain separate from the formal vault.
 - All hosts call `memoryctl` with their own actor and session identity. Supported automatic writers are exactly `codex`, `claude`, and `antigravity`; unknown actors are rejected.
 - Google Antigravity is the third interactive host. Its session is the conversation id that Antigravity exports to `run_command` children as `ANTIGRAVITY_CONVERSATION_ID` and sends to hooks as `conversationId`; `install-host-hooks --host antigravity` installs a dedicated `~/.gemini/config/plugins/agent-memory/` plugin with one Stop route. See [docs/automation.md](docs/automation.md#antigravity).
+- WorkBuddy (this fork) is the fourth interactive host. It reads Claude-Code-shaped `hooks` from `~/.workbuddy/settings.json` and has no `CLAUDE_ENV_FILE` equivalent, so `install-host-hooks --host workbuddy` installs only `Stop` and `SessionEnd` routes (actor `workbuddy`, protocol `workbuddy`, Claude-compatible JSON `decision: block`). Session ids come from the hook payload `session_id` or the exported `CODEBUDDY_SESSION_ID`.
 
 ```bash
 scripts/memoryctl --actor codex search "project status" --limit 5
