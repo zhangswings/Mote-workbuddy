@@ -394,7 +394,7 @@ class GatewayWriteSandbox:
                     'mode = "enforce"',
                     "writer_protocol_version = 2",
                     "state_schema_required = 4",
-                    'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]',
+                    'canonical_actors = ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"]',
                     "path_fencing = true",
                     "claims_are_projection = true",
                     "full_vault = true",

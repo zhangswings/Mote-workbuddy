@@ -39,6 +39,8 @@ from agent_memory_host_automation import (
     classify_antigravity_hooks,
     classify_claude_hooks,
     classify_workbuddy_hooks,
+    classify_dsh_hooks,
+    classify_zcode_hooks,
     classify_hook_event,
     codex_stop_hook_spec,
     discover_all_audit_launchagents,
@@ -3772,6 +3774,71 @@ def collect_checks(
                 {
                     "settings_path": str(workbuddy_settings_path) if workbuddy_settings_path else "",
                     "classification": workbuddy_classified,
+                },
+            )
+
+        if required_hosts and "dsh" in required_hosts:
+            dsh_hooks_path = configured_or_required_host_path(
+                "dsh_hooks_json",
+                host="dsh",
+                required_hosts=required_hosts,
+                default=Path.home() / ".dsh" / "agent-memory-hooks.json",
+            )
+            dsh_payload = read_json_object(dsh_hooks_path) if dsh_hooks_path else {}
+            dsh_hooks = dsh_payload.get("hooks") if isinstance(dsh_payload.get("hooks"), dict) else {}
+            dsh_classified = classify_dsh_hooks(
+                dsh_hooks,
+                runtime_python=PYTHON,
+                runtime_root=REPO_ROOT,
+            )
+            dsh_ok = bool(dsh_classified["healthy"]) and bool(dsh_hooks)
+            add(
+                checks,
+                "dsh_stop_hook",
+                "pass" if dsh_ok else automation_failure_status,
+                (
+                    "DeepSeek Harness Stop hook is semantically canonical."
+                    if dsh_ok
+                    else "DeepSeek Harness Stop hook is missing, disabled, legacy, or ambiguous."
+                ),
+                {
+                    "hooks_path": str(dsh_hooks_path) if dsh_hooks_path else "",
+                    "classification": dsh_classified,
+                },
+            )
+
+        if required_hosts and "zcode" in required_hosts:
+            zcode_config_path = configured_or_required_host_path(
+                "zcode_config_json",
+                host="zcode",
+                required_hosts=required_hosts,
+                default=Path.home() / ".zcode" / "cli" / "config.json",
+            )
+            zcode_payload = read_json_object(zcode_config_path) if zcode_config_path else {}
+            zcode_hooks_cfg = zcode_payload.get("hooks") if isinstance(zcode_payload.get("hooks"), dict) else {}
+            zcode_events = zcode_hooks_cfg.get("events") if isinstance(zcode_hooks_cfg.get("events"), dict) else {}
+            zcode_classified = classify_zcode_hooks(
+                zcode_events,
+                runtime_python=PYTHON,
+                runtime_root=REPO_ROOT,
+            )
+            zcode_ok = (
+                bool(zcode_classified["healthy"])
+                and zcode_hooks_cfg.get("enabled") is True
+                and bool(zcode_events)
+            )
+            add(
+                checks,
+                "zcode_stop_hook",
+                "pass" if zcode_ok else automation_failure_status,
+                (
+                    "ZCode Stop hook is semantically canonical."
+                    if zcode_ok
+                    else "ZCode Stop hook is missing, disabled, legacy, or ambiguous."
+                ),
+                {
+                    "config_path": str(zcode_config_path) if zcode_config_path else "",
+                    "classification": zcode_classified,
                 },
             )
 

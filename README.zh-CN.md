@@ -173,6 +173,8 @@ python3 scripts/install_runtime.py --config-root "$HOME/.config/agent-memory"
 - 自动写入 actor 只允许 `codex`、`claude`、`antigravity`；未知 actor 统一拒绝。宿主名单集中在 `scripts/agent_memory_hosts.py`。
 - Antigravity 的会话 ID 是它导出给 `run_command` 子进程的 `ANTIGRAVITY_CONVERSATION_ID`，也是 Hook 收到的 `conversationId`；`install-host-hooks --host antigravity` 会安装专用插件 `~/.gemini/config/plugins/agent-memory/`，其中只有一条 Stop 路由。详见 [docs/automation.md](docs/automation.md#antigravity)。
 - WorkBuddy（本 fork 新增）是第四个交互式宿主：它从 `~/.workbuddy/settings.json` 读取 Claude Code 形状的 `hooks`，且没有 `CLAUDE_ENV_FILE` 等价机制，因此 `install-host-hooks --host workbuddy` 只安装 `Stop` 与 `SessionEnd` 两条路由（actor `workbuddy`，protocol `workbuddy`，Claude 兼容的 JSON `decision: block`）。会话 ID 来自 hook payload 的 `session_id` 或导出的 `CODEBUDDY_SESSION_ID`。
+- DeepSeek Harness（DSH）是第五个宿主：`install-host-hooks --host dsh` 把 Claude 形状的 Stop 路由写到 `~/.dsh/agent-memory-hooks.json`，并在 desktop profile patch 中挂载 `@deepseek-ai/dsh-hooks-claude-code`。DSH 在 hook payload 里传入 `session_id`，并把 `decision: block` 映射为继续执行一步。
+- ZCode 是第六个宿主：`install-host-hooks --host zcode` 向 `~/.zcode/cli/config.json` 的 `hooks.events` 合并 Stop 路由并置 `hooks.enabled: true`；ZCode 导出 `ZCODE_SESSION_ID`，同样接受 `decision: block` 续跑。
 
 ```bash
 scripts/memoryctl --actor claude search "项目状态" --limit 5

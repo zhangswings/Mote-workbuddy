@@ -56,6 +56,8 @@ from agent_memory_host_automation import (
     classify_claude_hooks,
     classify_codex_hooks,
     classify_workbuddy_hooks,
+    classify_dsh_hooks,
+    classify_zcode_hooks,
 )
 
 try:
@@ -623,6 +625,42 @@ def managed_host_hook_integrity(marker: dict[str, Any]) -> dict[str, Any]:
                 live_hooks = settings_payload.get("hooks") if isinstance(settings_payload, dict) else None
                 live = classify_workbuddy_hooks(
                     live_hooks,
+                    runtime_python=runtime_python,
+                    runtime_root=RUNTIME_ROOT,
+                )
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                live = {"healthy": False, "semantic_fingerprint_sha256": ""}
+            if not expected_ok or live.get("healthy") is not True:
+                semantic_mismatches += 1
+        elif host == "dsh":
+            expected_ok = _attested_routes_healthy(expected, ("Stop",))
+            hooks_path = Path.home() / ".dsh" / "agent-memory-hooks.json"
+            try:
+                if hooks_path.is_symlink() or not hooks_path.is_file():
+                    raise ValueError("DSH_HOOKS_UNSAFE")
+                hooks_payload = json.loads(hooks_path.read_text(encoding="utf-8-sig"))
+                live_hooks = hooks_payload.get("hooks") if isinstance(hooks_payload, dict) else None
+                live = classify_dsh_hooks(
+                    live_hooks,
+                    runtime_python=runtime_python,
+                    runtime_root=RUNTIME_ROOT,
+                )
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                live = {"healthy": False, "semantic_fingerprint_sha256": ""}
+            if not expected_ok or live.get("healthy") is not True:
+                semantic_mismatches += 1
+        elif host == "zcode":
+            expected_ok = _attested_routes_healthy(expected, ("Stop",))
+            config_path = Path.home() / ".zcode" / "cli" / "config.json"
+            try:
+                if config_path.is_symlink() or not config_path.is_file():
+                    raise ValueError("ZCODE_CONFIG_UNSAFE")
+                config_payload = json.loads(config_path.read_text(encoding="utf-8-sig"))
+                hooks_cfg = config_payload.get("hooks") if isinstance(config_payload, dict) else None
+                if not isinstance(hooks_cfg, dict) or hooks_cfg.get("enabled") is not True:
+                    raise ValueError("ZCODE_HOOKS_DISABLED")
+                live = classify_zcode_hooks(
+                    hooks_cfg.get("events"),
                     runtime_python=runtime_python,
                     runtime_root=RUNTIME_ROOT,
                 )

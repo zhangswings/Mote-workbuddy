@@ -161,7 +161,7 @@ class IndexSearchBindingTests(unittest.TestCase):
         return returncode, stderr.getvalue(), invoked
 
     def test_agent_actors_cannot_use_index_search(self) -> None:
-        for actor in ("codex", "claude", "antigravity", "workbuddy"):
+        for actor in ("codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"):
             for spelling in (["--search", "x"], ["--search=x"], ["--sea", "x"], ["--se", "x"]):
                 with self.subTest(actor=actor, spelling=spelling):
                     returncode, stderr, invoked = self.run_memoryctl(actor, *spelling)

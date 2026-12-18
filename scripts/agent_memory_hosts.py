@@ -20,7 +20,7 @@ from __future__ import annotations
 # Interactive Agent hosts.  Each one has real host sessions, a lifecycle Stop
 # route installed by the managed host-hook installer, and may write through
 # the Write Gateway with its own actor identity.
-AGENT_HOSTS: tuple[str, ...] = ("codex", "claude", "antigravity", "workbuddy")
+AGENT_HOSTS: tuple[str, ...] = ("codex", "claude", "antigravity", "workbuddy", "dsh", "zcode")
 AGENT_HOST_SET: frozenset[str] = frozenset(AGENT_HOSTS)
 
 # The gateway identity list recorded in the Runtime manifest and in
@@ -34,6 +34,7 @@ CANONICAL_WRITER_ACTORS: tuple[str, ...] = AGENT_HOSTS
 # list still named the retired Ailu application client.
 PREVIOUS_CANONICAL_WRITER_ACTORS: tuple[tuple[str, ...], ...] = (
     ("codex", "claude", "ailu"),
+    ("codex", "claude", "antigravity", "workbuddy"),
 )
 
 # Non-host maintenance identities.
@@ -41,7 +42,7 @@ MAINTENANCE_ACTORS: tuple[str, ...] = ("human", "migration", "test")
 
 # CLI choices for commands that every identity may run.
 ALL_ACTORS: tuple[str, ...] = (
-    "codex", "claude", "human", "migration", "test", "antigravity", "workbuddy",
+    "codex", "claude", "human", "migration", "test", "antigravity", "workbuddy", "dsh", "zcode",
 )
 
 # Who may be named as the source of an asserted fact.
@@ -61,6 +62,11 @@ SESSION_ENV_KEYS: dict[str, tuple[str, ...]] = {
     # WorkBuddy (CodeBuddy-based) exports CODEBUDDY_SESSION_ID to Bash children
     # and also mirrors the same value into CLAUDE_SESSION_ID for compatibility.
     "workbuddy": ("AGENT_MEMORY_SESSION_ID", "CODEBUDDY_SESSION_ID", "CLAUDE_SESSION_ID"),
+    # DeepSeek Harness delivers session_id in the hook payload; DSH_SESSION_ID
+    # is reserved for shells it may export.
+    "dsh": ("AGENT_MEMORY_SESSION_ID", "DSH_SESSION_ID"),
+    # ZCode exports ZCODE_SESSION_ID and mirrors it into CLAUDE_SESSION_ID.
+    "zcode": ("AGENT_MEMORY_SESSION_ID", "ZCODE_SESSION_ID", "CLAUDE_SESSION_ID"),
 }
 
 # Host-native session variables (excluding the shared bridge).  A host bridge

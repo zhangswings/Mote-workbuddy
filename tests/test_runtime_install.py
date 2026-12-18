@@ -813,7 +813,7 @@ class RuntimeInstallTests(unittest.TestCase):
                 f"python = {json.dumps(str(managed_python(runtime)))}\n"
                 "\n[write_gateway]\n"
                 'mode = "enforce"\nwriter_protocol_version = 2\nstate_schema_required = 4\n'
-                'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
+                'canonical_actors = ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"]\n'
                 "path_fencing = true\nclaims_are_projection = true\nfull_vault = true\n",
                 encoding="utf-8",
             )
@@ -1122,7 +1122,7 @@ class RuntimeInstallTests(unittest.TestCase):
                 manifest["capabilities"]["write_gateway"],
                 runtime_installer.WRITE_GATEWAY_CAPABILITIES,
             )
-            self.assertEqual(manifest["canonical_actors"], ["codex", "claude", "antigravity", "workbuddy"])
+            self.assertEqual(manifest["canonical_actors"], ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"])
             transition = json.loads(
                 (root / "config" / "runtime-transition.json").read_text(encoding="utf-8")
             )
@@ -1152,7 +1152,7 @@ class RuntimeInstallTests(unittest.TestCase):
                 f"python = {json.dumps(str(managed_python(root)))}\n"
                 "\n[write_gateway]\n"
                 'mode = "enforce"\nwriter_protocol_version = 2\nstate_schema_required = 4\n'
-                'canonical_actors = ["codex", "claude", "antigravity", "workbuddy"]\n'
+                'canonical_actors = ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"]\n'
                 "path_fencing = true\nclaims_are_projection = true\nfull_vault = true\n",
                 encoding="utf-8",
             )
@@ -1273,7 +1273,7 @@ class RuntimeInstallTests(unittest.TestCase):
             self.assertEqual(upgraded.returncode, 0, upgraded.stdout + upgraded.stderr)
             self.assertEqual(
                 json.loads(manifest_path.read_text(encoding="utf-8"))["canonical_actors"],
-                ["codex", "claude", "antigravity", "workbuddy"],
+                ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"],
             )
 
     def test_install_repairs_config_and_existing_sqlite_modes(self) -> None:

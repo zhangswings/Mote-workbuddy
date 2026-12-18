@@ -37,6 +37,8 @@ from agent_memory_host_automation import (
     claude_hook_specs,
     classify_hook_event,
     workbuddy_hook_specs,
+    dsh_hook_specs,
+    zcode_hook_specs,
 )
 from agent_memory_state import PRIVATE_FILE_MODE, ensure_private_directory
 
@@ -626,6 +628,116 @@ def workbuddy_payload(path: Path, python: Path) -> tuple[bytes, list[str]]:
     if not isinstance(hooks, dict):
         raise ValueError("HOST_HOOKS_INVALID")
     operations = install_workbuddy_managed_hooks(hooks, python)
+    original = regular_file_bytes(path)
+    return json_bytes(payload, original=original), operations
+
+
+def install_dsh_managed_hooks(hooks: dict[str, Any], python: Path) -> list[str]:
+    """Install the DeepSeek Harness Stop route read by the hooks bridge plugin."""
+
+    operations = [
+        "dsh_stop_" + merge_event(
+            hooks,
+            "Stop",
+            script_name="agent_memory_stop_hook.py",
+            entry={
+                "type": "command",
+                "command": command(
+                    python,
+                    "agent_memory_stop_hook.py",
+                    "--actor", "dsh", "--protocol", "dsh", "--event", "stop-hook",
+                    "--auto-closeout", "--timeout", "300",
+                ),
+                "timeout": 320,
+            },
+        ),
+    ]
+    for event, spec in dsh_hook_specs().items():
+        health = classify_hook_event(
+            hooks,
+            event,
+            runtime_python=python,
+            runtime_root=RUNTIME_ROOT,
+            spec=spec,
+        )
+        if not health["healthy"]:
+            raise ValueError("DSH_HOOK_CANONICALIZATION_FAILED")
+    return operations
+
+
+def dsh_payload(path: Path, python: Path) -> tuple[bytes, list[str]]:
+    payload = load_json(path)
+    hooks = payload.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("HOST_HOOKS_INVALID")
+    operations = install_dsh_managed_hooks(hooks, python)
+    original = regular_file_bytes(path)
+    return json_bytes(payload, original=original), operations
+
+
+def ensure_dsh_profile_bridge(patch_path: Path, hooks_path: Path) -> tuple[bytes, list[str]]:
+    """Append the hooks bridge plugin entry to the DSH desktop profile patch."""
+
+    existed = patch_path.exists()
+    original = regular_file_bytes(patch_path) if existed else b""
+    text = original.decode("utf-8")
+    entry = (
+        "- id: agent-memory-dsh-hooks\n"
+        "  name: \"@deepseek-ai/dsh-hooks-claude-code\"\n"
+        "  config:\n"
+        "    configPath: " + json.dumps(str(hooks_path)) + "\n"
+    )
+    if "agent-memory-dsh-hooks" in text and "@deepseek-ai/dsh-hooks-claude-code" in text:
+        return original, ["dsh_profile_bridge_present"]
+    separator = "" if (not text or text.endswith("\n")) else "\n"
+    updated = text + separator + entry
+    return updated.encode("utf-8"), ["dsh_profile_bridge_added"]
+
+
+def install_zcode_managed_hooks(hooks: dict[str, Any], python: Path) -> list[str]:
+    """Install the ZCode user-level Stop route into ``hooks.events["Stop"]``."""
+
+    hooks["enabled"] = True
+    events = hooks.setdefault("events", {})
+    if not isinstance(events, dict):
+        raise ValueError("HOST_HOOKS_INVALID")
+    operations = [
+        "zcode_stop_" + merge_event(
+            events,
+            "Stop",
+            script_name="agent_memory_stop_hook.py",
+            entry={
+                "type": "command",
+                "command": command(
+                    python,
+                    "agent_memory_stop_hook.py",
+                    "--actor", "zcode", "--protocol", "zcode", "--event", "stop-hook",
+                    "--auto-closeout", "--timeout", "300",
+                ),
+                "timeout": 320,
+                "timeoutMs": 320000,
+            },
+        ),
+    ]
+    for event, spec in zcode_hook_specs().items():
+        health = classify_hook_event(
+            events,
+            event,
+            runtime_python=python,
+            runtime_root=RUNTIME_ROOT,
+            spec=spec,
+        )
+        if not health["healthy"]:
+            raise ValueError("ZCODE_HOOK_CANONICALIZATION_FAILED")
+    return operations
+
+
+def zcode_payload(path: Path, python: Path) -> tuple[bytes, list[str]]:
+    payload = load_json(path)
+    hooks = payload.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError("HOST_HOOKS_INVALID")
+    operations = install_zcode_managed_hooks(hooks, python)
     original = regular_file_bytes(path)
     return json_bytes(payload, original=original), operations
 
@@ -1373,6 +1485,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--claude-settings", default="")
     parser.add_argument("--claude-hooks-fragment", default="")
     parser.add_argument("--workbuddy-settings", default="")
+    parser.add_argument("--dsh-hooks-json", default="")
+    parser.add_argument("--dsh-profile-patch", default="")
+    parser.add_argument("--zcode-config-json", default="")
     parser.add_argument("--cc-switch-db", default="")
     parser.add_argument("--backup-dir", default="")
     parser.add_argument(
@@ -1442,6 +1557,28 @@ def main() -> int:
             )
             content, operations = workbuddy_payload(settings, python)
             planned.append((settings, content, operations))
+        if "dsh" in args.host:
+            dsh_hooks = configured_host_path(
+                "dsh_hooks_json",
+                args.dsh_hooks_json,
+                Path.home() / ".dsh" / "agent-memory-hooks.json",
+            )
+            content, operations = dsh_payload(dsh_hooks, python)
+            planned.append((dsh_hooks, content, operations))
+            patch = configured_optional_host_path(
+                "dsh_profile_patch",
+                args.dsh_profile_patch,
+            ) or (Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml")
+            patch_content, patch_operations = ensure_dsh_profile_bridge(patch, dsh_hooks)
+            planned.append((patch, patch_content, patch_operations))
+        if "zcode" in args.host:
+            zcode_config = configured_host_path(
+                "zcode_config_json",
+                args.zcode_config_json,
+                Path.home() / ".zcode" / "cli" / "config.json",
+            )
+            content, operations = zcode_payload(zcode_config, python)
+            planned.append((zcode_config, content, operations))
         if "antigravity" in args.host:
             plugin_dir = antigravity_plugin_dir()
             if plugin_dir.is_symlink() or (plugin_dir.exists() and not plugin_dir.is_dir()):

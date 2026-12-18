@@ -70,6 +70,8 @@ from agent_memory_host_automation import (
     classify_codex_hooks,
     classify_hook_event,
     workbuddy_hook_specs,
+    dsh_hook_specs,
+    zcode_hook_specs,
     default_required_hosts,
     classify_launchagent_payload,
     codex_stop_hook_spec,
@@ -3060,6 +3062,63 @@ def _host_hook_health(*, no_host_hooks: bool, required_hosts: tuple[str, ...], r
         result["workbuddy"] = {
             "settings_sha256": _sha256_file(workbuddy_settings),
             "classification": workbuddy_health,
+        }
+    if "dsh" in required_hosts:
+        dsh_hooks_path = Path.home() / ".dsh" / "agent-memory-hooks.json"
+        if dsh_hooks_path.is_symlink() or not dsh_hooks_path.is_file():
+            raise ValueError("DSH_HOOKS_MISSING")
+        try:
+            dsh_payload = json.loads(dsh_hooks_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("DSH_HOOKS_INVALID") from exc
+        if not isinstance(dsh_payload, dict):
+            raise ValueError("DSH_HOOKS_INVALID")
+        dsh_hooks = dsh_payload.get("hooks") if isinstance(dsh_payload.get("hooks"), dict) else {}
+        dsh_health = {
+            event: classify_hook_event(
+                dsh_hooks,
+                event,
+                runtime_python=runtime_python,
+                runtime_root=RUNTIME_ROOT,
+                spec=spec,
+            )
+            for event, spec in dsh_hook_specs().items()
+        }
+        if not all(item["healthy"] for item in dsh_health.values()):
+            raise ValueError("DSH_HOOKS_INVALID")
+        result["dsh"] = {
+            "settings_sha256": _sha256_file(dsh_hooks_path),
+            "classification": dsh_health,
+        }
+    if "zcode" in required_hosts:
+        zcode_config = Path.home() / ".zcode" / "cli" / "config.json"
+        if zcode_config.is_symlink() or not zcode_config.is_file():
+            raise ValueError("ZCODE_CONFIG_MISSING")
+        try:
+            zcode_payload = json.loads(zcode_config.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("ZCODE_CONFIG_INVALID") from exc
+        zcode_hooks_cfg = zcode_payload.get("hooks") if isinstance(zcode_payload, dict) else None
+        if not isinstance(zcode_hooks_cfg, dict) or zcode_hooks_cfg.get("enabled") is not True:
+            raise ValueError("ZCODE_HOOKS_DISABLED")
+        zcode_events = zcode_hooks_cfg.get("events")
+        if not isinstance(zcode_events, dict):
+            raise ValueError("ZCODE_HOOKS_INVALID")
+        zcode_health = {
+            event: classify_hook_event(
+                zcode_events,
+                event,
+                runtime_python=runtime_python,
+                runtime_root=RUNTIME_ROOT,
+                spec=spec,
+            )
+            for event, spec in zcode_hook_specs().items()
+        }
+        if not all(item["healthy"] for item in zcode_health.values()):
+            raise ValueError("ZCODE_HOOKS_INVALID")
+        result["zcode"] = {
+            "settings_sha256": _sha256_file(zcode_config),
+            "classification": zcode_health,
         }
     if "antigravity" in required_hosts:
         documents = antigravity_hook_documents()

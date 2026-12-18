@@ -47,14 +47,14 @@ class WriterHostScopeTests(unittest.TestCase):
             )
 
     def test_shared_scope_is_readable_and_writable_by_every_supported_actor(self) -> None:
-        for actor in ("codex", "claude", "antigravity", "workbuddy"):
+        for actor in ("codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"):
             for explicit in (False, True):
                 with self.subTest(actor=actor, explicit=explicit):
                     metadata = self.validate(actor=actor, agent_scope="shared", explicit=explicit)
                     self.assertEqual(metadata["agent_scope"], "shared")
 
     def test_every_host_can_read_and_write_its_own_host_scope(self) -> None:
-        for actor in ("codex", "claude", "antigravity", "workbuddy"):
+        for actor in ("codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"):
             for explicit in (False, True):
                 with self.subTest(actor=actor, explicit=explicit):
                     metadata = self.validate(actor=actor, agent_scope=actor, explicit=explicit)

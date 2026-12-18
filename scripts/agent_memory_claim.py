@@ -45,6 +45,8 @@ ACTOR_SESSION_ENV_KEYS = {
     "claude": ("AGENT_MEMORY_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDE_CODE_SESSION_ID"),
     "antigravity": agent_hosts.SESSION_ENV_KEYS["antigravity"],
     "workbuddy": agent_hosts.SESSION_ENV_KEYS["workbuddy"],
+    "dsh": agent_hosts.SESSION_ENV_KEYS["dsh"],
+    "zcode": agent_hosts.SESSION_ENV_KEYS["zcode"],
     "human": ("AGENT_MEMORY_SESSION_ID",),
     "migration": ("AGENT_MEMORY_SESSION_ID",),
     "test": ("AGENT_MEMORY_SESSION_ID",),

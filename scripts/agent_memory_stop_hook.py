@@ -53,7 +53,7 @@ ANTIGRAVITY_NORMAL_TERMINATION = "NO_TOOL_CALL"
 # Hosts whose Stop contract is Claude Code's JSON ``{"decision": "block"}``
 # on stdout with exit 0.  WorkBuddy (CodeBuddy-based) implements the same
 # hook protocol and reads its hooks from ``~/.workbuddy/settings.json``.
-CLAUDE_COMPAT_PROTOCOLS = frozenset({"claude", "workbuddy"})
+CLAUDE_COMPAT_PROTOCOLS = frozenset({"claude", "workbuddy", "dsh", "zcode"})
 _ACTIVE_PROTOCOL = ""
 _ANTIGRAVITY_STDOUT_WRITTEN = False
 _ANTIGRAVITY_SESSION_OWNS_CLAIMS = False

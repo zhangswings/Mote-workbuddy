@@ -186,7 +186,7 @@ def _managed_bootstrap_attestation() -> dict[str, object] | None:
         or manifest.get("runtime_api_version") != 2
         or manifest.get("writer_protocol_version") != 2
         or manifest.get("state_schema_required") != STATE_SCHEMA_REQUIRED
-        or manifest.get("canonical_actors") != ["codex", "claude", "antigravity", "workbuddy"]
+        or manifest.get("canonical_actors") != ["codex", "claude", "antigravity", "workbuddy", "dsh", "zcode"]
         or manifest.get("capabilities")
         != {"write_gateway": _WRITE_GATEWAY_CAPABILITIES}
         or _lexical_path(str(manifest.get("runtime_root", ""))) != _lexical_path(_ENTRY_ROOT)

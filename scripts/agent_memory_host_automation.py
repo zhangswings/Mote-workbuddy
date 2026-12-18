@@ -113,6 +113,64 @@ def workbuddy_installed(home: Path | None = None) -> bool:
     return root.is_dir() and not root.is_symlink()
 
 
+def dsh_hooks_path(home: Path | None = None) -> Path:
+    """Claude-Code-shaped hooks document mounted by the DSH bridge plugin."""
+
+    return (home if home is not None else Path.home()) / ".dsh" / "agent-memory-hooks.json"
+
+
+def dsh_installed(home: Path | None = None) -> bool:
+    root = (home if home is not None else Path.home()) / ".dsh"
+    return root.is_dir() and not root.is_symlink()
+
+
+def dsh_hook_specs() -> dict[str, HookSpec]:
+    """DeepSeek Harness Stop route executed through ``dsh-hooks-claude-code``.
+
+    The bridge maps ``decision: block`` to a forced extra step and passes the
+    harness ``session_id`` in the payload.
+    """
+
+    return {
+        "Stop": HookSpec(
+            "dsh",
+            "stop-hook",
+            (
+                "--protocol", "dsh", "--event", "stop-hook",
+                "--auto-closeout", "--timeout", "300",
+            ),
+            320,
+        ),
+    }
+
+
+def zcode_config_path(home: Path | None = None) -> Path:
+    """ZCode user-level CLI config that carries ``hooks.events``."""
+
+    return (home if home is not None else Path.home()) / ".zcode" / "cli" / "config.json"
+
+
+def zcode_installed(home: Path | None = None) -> bool:
+    root = zcode_config_path(home).parent
+    return root.is_dir() and not root.is_symlink()
+
+
+def zcode_hook_specs() -> dict[str, HookSpec]:
+    """ZCode Stop route; ZCode exposes no SessionEnd lifecycle hook."""
+
+    return {
+        "Stop": HookSpec(
+            "zcode",
+            "stop-hook",
+            (
+                "--protocol", "zcode", "--event", "stop-hook",
+                "--auto-closeout", "--timeout", "300",
+            ),
+            320,
+        ),
+    }
+
+
 def workbuddy_hook_specs() -> dict[str, HookSpec]:
     """Return the WorkBuddy lifecycle contract used by every gate.
 
@@ -202,6 +260,10 @@ def default_required_hosts(home: Path | None = None) -> tuple[str, ...]:
         hosts.append("antigravity")
     if workbuddy_installed(home):
         hosts.append("workbuddy")
+    if dsh_installed(home):
+        hosts.append("dsh")
+    if zcode_installed(home):
+        hosts.append("zcode")
     return tuple(sorted(hosts))
 
 
@@ -1243,6 +1305,85 @@ def classify_workbuddy_hooks(
         "events": events,
         "semantic_fingerprint_sha256": fingerprint,
     }
+
+
+def _classify_host_hooks(
+    hooks: object,
+    specs: dict[str, HookSpec],
+    *,
+    runtime_python: Path,
+    runtime_root: Path,
+) -> dict[str, Any]:
+    events = {
+        event: classify_hook_event(
+            hooks,
+            event,
+            runtime_python=runtime_python,
+            runtime_root=runtime_root,
+            spec=spec,
+        )
+        for event, spec in specs.items()
+    }
+    projection = {
+        event: {
+            key: detail[key]
+            for key in (
+                "healthy",
+                "canonical_count",
+                "legacy_count",
+                "ambiguous_count",
+                "disabled_count",
+                "reason_counts",
+            )
+        }
+        for event, detail in events.items()
+    }
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            projection,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+    ).hexdigest()
+    return {
+        "healthy": all(bool(detail["healthy"]) for detail in events.values()),
+        "events": events,
+        "semantic_fingerprint_sha256": fingerprint,
+    }
+
+
+def classify_dsh_hooks(
+    hooks: object,
+    *,
+    runtime_python: Path,
+    runtime_root: Path,
+) -> dict[str, Any]:
+    """Return a stable semantic proof for DSH's managed Stop route."""
+
+    return _classify_host_hooks(
+        hooks,
+        dsh_hook_specs(),
+        runtime_python=runtime_python,
+        runtime_root=runtime_root,
+    )
+
+
+def classify_zcode_hooks(
+    hook_events: object,
+    *,
+    runtime_object: Path | None = None,
+    runtime_python: Path,
+    runtime_root: Path,
+) -> dict[str, Any]:
+    """Return a stable semantic proof for ZCode's user-level Stop route."""
+
+    return _classify_host_hooks(
+        hook_events,
+        zcode_hook_specs(),
+        runtime_python=runtime_python,
+        runtime_root=runtime_root,
+    )
 
 
 def any_agent_memory_hook_route(raw_command: object, *, command_name: str | None = None) -> bool:
